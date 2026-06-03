@@ -58,9 +58,10 @@ public class WompiDigitalStrategy implements PaymentStrategy {
 
         if (response != null && response.getData() != null) {
             WompiTransactionResponse.WompiData data = response.getData();
+            String transaccionId = data.getReference() != null ? data.getReference() : data.getId();
             return new PaymentResult(
                     true,
-                    data.getId(),
+                    transaccionId,
                     data.getStatus(),
                     data.getPaymentLink(),
                     null

@@ -47,6 +47,12 @@ public abstract class Usuario implements UserDetails {
     @Column(name = "password_hash", nullable = false, length = 100)
     private String passwordHash;
 
+    /**
+     * Turno de trabajo. Semánticamente pertenece a Staff según el diagrama
+     * de clases UML. En la estrategia SINGLE_TABLE esta columna existe para
+     * todos los roles pero solo es poblada por subclases de Staff
+     * (Cocinero, Mesero, Cajero, Administrador). Para Comensal siempre es null.
+     */
     @Column(length = 80)
     private String turno;
 

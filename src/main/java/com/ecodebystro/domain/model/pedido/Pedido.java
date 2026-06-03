@@ -127,11 +127,12 @@ public class Pedido {
 
     /**
      * Actualiza el estado persistido a partir de un objeto de estado.
+     * Registra la transición para trazabilidad antes de aplicarla.
      *
      * @param nuevoEstado estado destino
      */
     public void transicionarEstado(OrderState nuevoEstado) {
-        validarTransicion(nuevoEstado);
+        registrarTransicion(nuevoEstado);
         this.estado = nuevoEstado.getStatus();
     }
 
@@ -145,13 +146,14 @@ public class Pedido {
     }
 
     /**
-     * Registra la transicion solicitada para trazabilidad del ciclo de vida.
+     * Registra en log la transición de estado para trazabilidad.
+     * La validación de negocio es responsabilidad exclusiva del State Pattern.
      *
      * @param nuevoEstado estado destino
      */
-    public void validarTransicion(OrderState nuevoEstado) {
+    private void registrarTransicion(OrderState nuevoEstado) {
         log.debug(
-                "Transicion de pedido {} desde {} hacia {}",
+                "Pedido {} transicionando de {} a {}",
                 id,
                 estado,
                 nuevoEstado == null ? null : nuevoEstado.getStatus()

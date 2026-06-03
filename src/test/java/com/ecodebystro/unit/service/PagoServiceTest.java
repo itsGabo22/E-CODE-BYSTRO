@@ -25,6 +25,7 @@ import com.ecodebystro.domain.repository.PagoRepository;
 import com.ecodebystro.domain.repository.PedidoRepository;
 import com.ecodebystro.domain.repository.UsuarioRepository;
 import com.ecodebystro.presentation.dto.response.PagoResponseDTO;
+import com.ecodebystro.presentation.dto.response.PedidoResponseDTO;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -95,8 +96,16 @@ class PagoServiceTest {
         Pago savedPago = Pago.builder().id(10L).pedido(pedido).monto(50000.0).metodo(MetodoPago.CASH).exitoso(false).build();
         when(pagoRepository.save(any(Pago.class))).thenReturn(savedPago);
 
-        PaymentResult payResult = new PaymentResult(true, "TRANS-CASH-123", "APPROVED", "http://redireccion.com", null);
+        PaymentResult payResult = new PaymentResult(
+                false, null, "PENDING_CASHIER", null, "Pendiente de confirmacion fisica en caja");
         when(cashPaymentStrategy.procesarPago(eq(123L), eq(50000.0), any())).thenReturn(payResult);
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        PedidoResponseDTO pedidoDto = PedidoResponseDTO.builder()
+                .id(123L)
+                .estado(OrderStatus.WAITING_CASHIER)
+                .build();
+        when(pedidoMapper.toResponseDTO(any(Pedido.class))).thenReturn(pedidoDto);
 
         PagoResponseDTO responseDto = PagoResponseDTO.builder().id(10L).monto(50000.0).exitoso(false).build();
         when(pagoMapper.toResponseDTO(savedPago)).thenReturn(responseDto);
@@ -105,8 +114,11 @@ class PagoServiceTest {
 
         assertNotNull(result);
         assertEquals(10L, result.getId());
-        assertEquals("http://redireccion.com", result.getUrlRedireccion());
+        assertNull(result.getUrlRedireccion());
+        assertEquals(OrderStatus.WAITING_CASHIER, pedido.getEstado());
         verify(pagoRepository, atLeastOnce()).save(any(Pago.class));
+        verify(pedidoRepository, atLeastOnce()).save(pedido);
+        verify(notificationBroker).notificarCajero(pedidoDto);
     }
 
     @Test

@@ -12,6 +12,7 @@ import com.ecodebystro.domain.model.pago.Pago;
 import com.ecodebystro.domain.model.pedido.Pedido;
 import com.ecodebystro.domain.model.usuario.Cajero;
 import com.ecodebystro.domain.model.usuario.Usuario;
+import com.ecodebystro.domain.order.state.WaitingCashierState;
 import com.ecodebystro.domain.payment.strategy.PaymentResult;
 import com.ecodebystro.domain.payment.strategy.PaymentStrategy;
 import com.ecodebystro.domain.repository.PagoRepository;
@@ -94,6 +95,12 @@ public class PagoService {
         params.put("email", pedido.getComensal().getEmail());
         
         PaymentResult result = strategy.procesarPago(pedido.getId(), pedido.getTotal(), params);
+
+        if (MetodoPago.CASH.equals(metodo) && "PENDING_CASHIER".equals(result.estado())) {
+            pedido.transicionarEstado(new WaitingCashierState());
+            Pedido pedidoActualizado = pedidoRepository.save(pedido);
+            notificationBroker.notificarCajero(pedidoMapper.toResponseDTO(pedidoActualizado));
+        }
 
         if (result.transaccionId() != null) {
             guardado.setTransaccionExternaId(result.transaccionId());

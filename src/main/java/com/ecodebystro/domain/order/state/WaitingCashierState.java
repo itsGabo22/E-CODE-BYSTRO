@@ -5,7 +5,14 @@ import com.ecodebystro.domain.model.pedido.Pedido;
 import com.ecodebystro.domain.payment.strategy.PaymentStrategy;
 
 /**
- * Estado que representa un pedido pendiente de pago en efectivo por caja.
+ * Estado intermedio para pedidos pagados en efectivo que esperan
+ * confirmación física del cajero antes de pasar a CONFIRMED.
+ *
+ * NOTA DE DISEÑO: Este estado extiende el diagrama UML original (v1.0)
+ * que modelaba cuatro estados base. Fue agregado en la implementación
+ * para cubrir correctamente HU-04: el cajero debe visualizar la orden
+ * y confirmar la recepción del dinero antes de liberar el pedido a cocina.
+ * Referencia: RF-002, HU-04 del Documento de Requerimientos Final.
  */
 public class WaitingCashierState implements OrderState {
 

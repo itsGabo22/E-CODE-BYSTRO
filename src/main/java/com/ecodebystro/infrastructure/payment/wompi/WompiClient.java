@@ -1,8 +1,12 @@
 package com.ecodebystro.infrastructure.payment.wompi;
 
 import com.ecodebystro.domain.exception.PaymentException;
+import com.ecodebystro.infrastructure.payment.wompi.dto.WompiPaymentLinkRequest;
+import com.ecodebystro.infrastructure.payment.wompi.dto.WompiPaymentLinkResponse;
 import com.ecodebystro.infrastructure.payment.wompi.dto.WompiTransactionRequest;
 import com.ecodebystro.infrastructure.payment.wompi.dto.WompiTransactionResponse;
+
+import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
@@ -49,25 +53,39 @@ public class WompiClient {
             return simularRespuesta(request.getReference(), request.getAmountInCents());
         }
 
-        String url = baseUrl + "/transactions";
+        String url = baseUrl + "/payment_links";
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth(privateKey);
 
-        HttpEntity<WompiTransactionRequest> entity = new HttpEntity<>(request, headers);
+        WompiPaymentLinkRequest linkRequest = WompiPaymentLinkRequest.builder()
+                .name("Pedido " + request.getReference())
+                .description("Pago pedido " + request.getReference())
+                .singleUse(true)
+                .collectShipping(false)
+                .amountInCents(request.getAmountInCents())
+                .currency(request.getCurrency())
+                .customerData(Map.of("email", request.getCustomerEmail()))
+                .redirectUrl(request.getRedirectUrl())
+                .build();
+
+        HttpEntity<WompiPaymentLinkRequest> entity = new HttpEntity<>(linkRequest, headers);
 
         try {
-            log.info("Llamando a Wompi para crear transaccion con referencia: {}", request.getReference());
-            ResponseEntity<WompiTransactionResponse> response = restTemplate.exchange(
-                    url, HttpMethod.POST, entity, WompiTransactionResponse.class
+            log.info("Creando payment link en Wompi para referencia: {}", request.getReference());
+            ResponseEntity<WompiPaymentLinkResponse> response = restTemplate.exchange(
+                    url, HttpMethod.POST, entity, WompiPaymentLinkResponse.class
             );
-            return response.getBody();
+            return mapPaymentLinkToTransactionResponse(request, response.getBody());
         } catch (HttpStatusCodeException ex) {
             log.error("Error en Wompi API al crear transaccion: {} - {}", ex.getStatusCode(), ex.getResponseBodyAsString());
             throw new PaymentException("Error al procesar el pago digital en Wompi: " + ex.getResponseBodyAsString());
         } catch (Exception ex) {
-            log.warn("Fallo conexion con Wompi: {}. Simulando pago para evitar bloqueo.", ex.getMessage());
-            return simularRespuesta(request.getReference(), request.getAmountInCents());
+            log.error("Fallo de conexion con Wompi al crear transaccion: {}",
+                    ex.getMessage());
+            throw new PaymentException(
+                    "No fue posible conectar con la pasarela de pagos. " +
+                    "Intenta nuevamente.");
         }
     }
 
@@ -79,7 +97,9 @@ public class WompiClient {
      */
     public WompiTransactionResponse consultarTransaccion(String transactionId) {
         if (privateKey == null || privateKey.isBlank() || transactionId.startsWith("MOCK-")) {
-            log.warn("Simulando consulta de transaccion para ID: {}", transactionId);
+            log.warn("MODO SANDBOX: Wompi private key no configurada. " +
+                     "Simulando consulta para ID: {}. NO usar en produccion.",
+                     transactionId);
             return simularConsulta(transactionId);
         }
 
@@ -99,9 +119,32 @@ public class WompiClient {
             log.error("Error al consultar transaccion {} en Wompi: {} - {}", transactionId, ex.getStatusCode(), ex.getResponseBodyAsString());
             throw new PaymentException("Error al consultar la transaccion: " + ex.getResponseBodyAsString());
         } catch (Exception ex) {
-            log.warn("Fallo conexion al consultar transaccion en Wompi. Retornando simulado.");
-            return simularConsulta(transactionId);
+            log.error("Fallo de conexion con Wompi al consultar transaccion {}: {}",
+                    transactionId, ex.getMessage());
+            throw new PaymentException(
+                    "No fue posible consultar el estado del pago. " +
+                    "Intenta nuevamente.");
         }
+    }
+
+    private WompiTransactionResponse mapPaymentLinkToTransactionResponse(
+            WompiTransactionRequest request,
+            WompiPaymentLinkResponse linkResponse) {
+        if (linkResponse == null || linkResponse.getData() == null || linkResponse.getData().getId() == null) {
+            throw new PaymentException("No se pudo crear el enlace de pago en Wompi");
+        }
+        String linkId = linkResponse.getData().getId();
+        String checkoutUrl = "https://checkout.wompi.co/l/" + linkId;
+
+        WompiTransactionResponse.WompiData data = WompiTransactionResponse.WompiData.builder()
+                .id(request.getReference())
+                .status("PENDING")
+                .amountInCents(request.getAmountInCents())
+                .reference(request.getReference())
+                .paymentLink(checkoutUrl)
+                .build();
+
+        return WompiTransactionResponse.builder().data(data).build();
     }
 
     private WompiTransactionResponse simularRespuesta(String reference, Long amountInCents) {
@@ -111,7 +154,7 @@ public class WompiClient {
                 + "&reference=" + reference;
         
         WompiTransactionResponse.WompiData data = WompiTransactionResponse.WompiData.builder()
-                .id(mockId)
+                .id(reference)
                 .status("PENDING")
                 .amountInCents(amountInCents)
                 .reference(reference)

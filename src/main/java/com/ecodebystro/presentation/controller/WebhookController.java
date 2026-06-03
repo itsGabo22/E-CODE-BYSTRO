@@ -62,12 +62,14 @@ public class WebhookController {
 
             log.info("Procesando transaccion {} con estado {}", transId, status);
 
+            String lookupId = resolvePagoLookupId(transId, transaction.getReference());
+
             if ("APPROVED".equalsIgnoreCase(status)) {
-                pagoService.confirmarPagoDigital(transId, true);
+                pagoService.confirmarPagoDigital(lookupId, true);
             } else if ("DECLINED".equalsIgnoreCase(status) 
                     || "VOIDED".equalsIgnoreCase(status) 
                     || "ERROR".equalsIgnoreCase(status)) {
-                pagoService.confirmarPagoDigital(transId, false);
+                pagoService.confirmarPagoDigital(lookupId, false);
             } else {
                 log.info("Transaccion {} en estado no confirmable: {}", transId, status);
             }
@@ -76,6 +78,16 @@ public class WebhookController {
         }
 
         return ResponseEntity.ok("Evento procesado correctamente");
+    }
+
+    /**
+     * Resuelve el identificador con el que se registro el pago (referencia PEDIDO-* o ID Wompi).
+     */
+    private String resolvePagoLookupId(String transaccionId, String reference) {
+        if (reference != null && reference.startsWith("PEDIDO-")) {
+            return reference;
+        }
+        return transaccionId;
     }
 
     /**

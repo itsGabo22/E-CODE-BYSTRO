@@ -76,7 +76,7 @@ public class WompiClientAndWebhookTest {
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals("Evento procesado correctamente", response.getBody());
         assertEquals(1, stubPagoService.callCount);
-        assertEquals(transactionId, stubPagoService.lastTransId);
+        assertEquals("PEDIDO-42", stubPagoService.lastTransId);
         assertTrue(stubPagoService.lastExitoso);
     }
 
