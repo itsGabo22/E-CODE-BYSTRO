@@ -1,0 +1,86 @@
+spring:
+  application:
+    name: ecode-bystro-backend
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:${DB_URL:jdbc:postgresql://localhost:5432/ecode_bystro}}
+    username: ${SPRING_DATASOURCE_USERNAME:${DB_USER:ecode}}
+    password: ${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD:ecode}}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    defer-datasource-initialization: false
+    hibernate:
+      ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:none}
+    show-sql: false
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    properties:
+      hibernate:
+        format_sql: false
+  flyway:
+    enabled: ${SPRING_FLYWAY_ENABLED:true}
+    locations: ${SPRING_FLYWAY_LOCATIONS:classpath:db/migration}
+    baseline-on-migrate: true
+    validate-on-migrate: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info
+  endpoint:
+    health:
+      show-details: when-authorized
+
+jwt:
+  secret: ${JWT_SECRET:change-this-development-secret-change-this-development-secret}
+  expiration: ${JWT_EXPIRATION:86400000}
+
+wompi:
+  public-key: ${WOMPI_PUBLIC_KEY:}
+  private-key: ${WOMPI_PRIVATE_KEY:}
+  events-key: ${WOMPI_EVENTS_KEY:}
+  base-url: ${WOMPI_BASE_URL:https://production.wompi.co/v1}
+  webhook-secret: ${WOMPI_WEBHOOK_SECRET:}
+
+websocket:
+  endpoint: ${WS_ENDPOINT:/ws}
+  application-destination-prefix: ${WS_APP_PREFIX:/app}
+  broker-prefixes:
+    - /topic
+
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
+
+logging:
+  level:
+    com.ecodebystro: INFO
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+logging:
+  level:
+    com.ecodebystro: DEBUG
+    org.springframework.security: DEBUG
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+
+logging:
+  level:
+    com.ecodebystro: INFO
+    org.springframework.security: WARN
